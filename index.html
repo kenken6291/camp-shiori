@@ -1,7 +1,457 @@
 <!DOCTYPE html>
-<html>
+<html lang="ja">
 <head>
-<meta http-equiv="refresh" content="0; url=https://kenken6291.github.io/camp-shiori/index.html">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0d0d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>キャンプしおり</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon.svg">
+  <link rel="stylesheet" href="style.css">
 </head>
-<body>リダイレクト中...</body>
+<body>
+
+<!-- ======================= ログイン画面 ======================= -->
+<section id="auth-screen" class="screen">
+  <video id="bg-video" class="bg-video" muted loop playsinline autoplay hidden></video>
+  <div class="bg-shade"></div>
+  <div class="auth-card">
+    <div class="logo">🏕️</div>
+    <h1 class="app-name">キャンプしおり</h1>
+    <p class="app-sub">ソロキャンプ・車中泊の旅程を、家族や仲間と共有</p>
+
+    <div class="seg" role="tablist">
+      <button class="seg-btn active" data-auth="login">ログイン</button>
+      <button class="seg-btn" data-auth="register">新規登録</button>
+      <button class="seg-btn" data-auth="forgot">パスワード忘れ</button>
+    </div>
+
+    <!-- ログイン -->
+    <form id="form-login" class="auth-form" autocomplete="on">
+      <label class="form-label" for="li-email">メールアドレス</label>
+      <input class="form-input" id="li-email" type="email" autocomplete="username" required>
+      <label class="form-label" for="li-pw">パスワード</label>
+      <div class="pw-wrap">
+        <input class="form-input" id="li-pw" type="password" autocomplete="current-password" required>
+        <button type="button" class="eye" aria-label="パスワードを表示">👁️</button>
+      </div>
+      <button class="btn-primary" type="submit">ログイン</button>
+      <p class="hint">初めての方は「新規登録」→ メールで届く仮パスワードでログインしてください。</p>
+    </form>
+
+    <!-- 新規登録 -->
+    <form id="form-register" class="auth-form" hidden>
+      <label class="form-label" for="rg-nick">ニックネーム（公開相手に表示されます）</label>
+      <input class="form-input" id="rg-nick" type="text" maxlength="20" required placeholder="例：ケン">
+      <label class="form-label" for="rg-email">メールアドレス（仮パスワードが届きます）</label>
+      <input class="form-input" id="rg-email" type="email" autocomplete="email" required>
+
+      <div class="terms">
+        <div class="terms-title">ご利用にあたって（すべてにチェックが必要です）</div>
+        <label class="agree"><input type="checkbox" data-agree="notice">
+          <span><b>注意事項</b>：本サービスは旅程の整理を補助するものです。施設の料金・営業状況・予約・道路・天候などは、必ず公式情報でご自身が確認してください。AIの提案には誤りが含まれることがあります。</span></label>
+        <label class="agree"><input type="checkbox" data-agree="disclaimer">
+          <span><b>免責事項</b>：本サービスの利用によって生じた損害・事故・トラブルについて、運営者は責任を負いません。サービスは予告なく変更・停止することがあります。</span></label>
+        <label class="agree"><input type="checkbox" data-agree="selfResponsibility">
+          <span><b>自己責任</b>：キャンプ・車中泊・移動などの行動は、法令と施設のルールを守り、ご自身の判断と責任で行ってください。</span></label>
+        <label class="agree"><input type="checkbox" data-agree="parties">
+          <span><b>当事者間での解決</b>：しおりの共有など会員同士のやり取りで生じた問題は、当事者間で解決してください。</span></label>
+      </div>
+      <button class="btn-primary" type="submit" id="rg-submit" disabled>同意して登録する</button>
+    </form>
+
+    <!-- パスワード忘れ -->
+    <form id="form-forgot" class="auth-form" hidden>
+      <p class="hint">登録したメールアドレスに、新しい仮パスワードを送ります。ログイン後に新しいパスワードへ変更してください。</p>
+      <label class="form-label" for="fg-email">メールアドレス</label>
+      <input class="form-input" id="fg-email" type="email" autocomplete="email" required>
+      <button class="btn-primary" type="submit">仮パスワードを発行する</button>
+    </form>
+
+    <button class="link-btn" type="button" data-open-help>📖 使い方を見る</button>
+    <div class="version-line" id="login-version">アプリ v— ／ サーバー 確認中…</div>
+  </div>
+</section>
+
+<!-- ======================= メイン画面 ======================= -->
+<section id="app-screen" class="screen" hidden>
+  <header class="app-header">
+    <div class="hdr-title">🏕️ キャンプしおり</div>
+    <button class="hdr-btn" data-open-help aria-label="使い方">？</button>
+    <button class="hdr-user" id="user-btn">👤 <span id="user-nick"></span></button>
+  </header>
+
+  <main class="app-main">
+    <!-- マイしおり -->
+    <div class="panel active" id="panel-mine">
+      <div class="row-2">
+        <button class="btn-primary" id="new-trip-btn">＋ 新しいしおり</button>
+        <button class="btn-sub" data-nav="ai">✨ AIで作る</button>
+      </div>
+      <div id="mine-list" class="list"></div>
+    </div>
+
+    <!-- 共有された -->
+    <div class="panel" id="panel-shared">
+      <p class="panel-note">家族・友人があなたに公開しているしおりです（閲覧のみ）。</p>
+      <div id="shared-list" class="list"></div>
+    </div>
+
+    <!-- 公開管理 -->
+    <div class="panel" id="panel-publish">
+      <p class="panel-note">しおりは<b>最初は非公開</b>です。スイッチで公開／非公開を切り替え、「公開相手」に指定した会員だけが見られます。</p>
+      <div class="pub-summary" id="pub-summary"></div>
+      <div id="publish-list" class="list"></div>
+    </div>
+
+    <!-- AI -->
+    <div class="panel" id="panel-ai">
+      <div class="card">
+        <div class="section-label">AIの設定</div>
+        <label class="form-label" for="ai-mode">モード</label>
+        <select class="form-select" id="ai-mode">
+          <option value="auto">自動モード　ユーザーのニーズに適応</option>
+          <option value="hydrogen">日々の暮らしをサポート　4 Hydrogen</option>
+          <option value="neon">詳細な分析（New）　4 Neon</option>
+          <option value="carbon">コードと複雑な作業　4 Carbon</option>
+        </select>
+        <label class="form-label" for="ai-thinking">思考レベル</label>
+        <select class="form-select" id="ai-thinking">
+          <option value="auto">自動</option>
+          <option value="low">低（速い）</option>
+          <option value="medium">中</option>
+          <option value="high">高（じっくり）</option>
+        </select>
+        <p class="hint">この設定は、しおり内の「AIアドバイス」「持ち物提案」「ナレーション」にも使われます。</p>
+      </div>
+
+      <div class="card">
+        <div class="section-label">✨ AIで旅のしおりを作る</div>
+        <label class="form-label" for="ai-cond">行き先・日程・スタイルなど</label>
+        <div class="mic-wrap">
+          <textarea class="form-textarea" id="ai-cond" rows="5" placeholder="例：来月の週末に1泊2日、長野の高原で車中泊。温泉に入りたい。犬連れ。軽自動車。"></textarea>
+          <button type="button" class="mic-btn" data-mic="ai-cond" aria-label="音声入力">🎤</button>
+        </div>
+        <button class="btn-primary" id="ai-plan-btn">しおりを作ってもらう</button>
+        <div id="ai-plan-result"></div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-nav="mine"><span class="icon">🗂️</span>マイしおり</button>
+    <button class="nav-btn" data-nav="shared"><span class="icon">👥</span>共有された</button>
+    <button class="nav-btn" data-nav="publish"><span class="icon">🔐</span>公開管理</button>
+    <button class="nav-btn" data-nav="ai"><span class="icon">✨</span>AI</button>
+  </nav>
+</section>
+
+<!-- ======================= しおり画面 ======================= -->
+<section id="trip-screen" class="screen" hidden>
+  <header class="app-header">
+    <button class="hdr-btn" id="trip-back" aria-label="戻る">←</button>
+    <div class="hdr-title" id="trip-title">しおり</div>
+    <button class="hdr-btn owner-only" id="trip-meta-btn" aria-label="しおり情報を編集">✏️</button>
+    <button class="hdr-btn" id="trip-share-btn" aria-label="共有">📤</button>
+  </header>
+  <div class="trip-sub" id="trip-sub"></div>
+
+  <main class="app-main">
+    <div class="panel active" id="tp-schedule">
+      <div id="schedule-content"></div>
+      <button class="add-btn owner-only" data-add="schedule">＋ 予定を追加</button>
+    </div>
+    <div class="panel" id="tp-spots">
+      <div id="spots-content"></div>
+      <button class="add-btn owner-only" data-add="spot">＋ スポットを追加</button>
+    </div>
+    <div class="panel" id="tp-check">
+      <div class="progress-wrap">
+        <div class="progress-row"><span class="muted">準備完了</span>
+          <span><b class="progress-count" id="check-done">0</b><span class="muted" id="check-total"> / 0</span></span></div>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+      </div>
+      <div id="checklist-content"></div>
+      <button class="add-btn owner-only" data-add="check">＋ 持ち物を追加</button>
+      <button class="add-btn owner-only" id="ai-check-btn">✨ AIに持ち物を提案してもらう</button>
+    </div>
+    <div class="panel" id="tp-photos">
+      <div class="owner-only card">
+        <div class="section-label">📷 写真を追加（Googleドライブに保存）</div>
+        <input type="file" id="photo-input" accept="image/*" class="form-input">
+        <input class="form-input" id="photo-caption" placeholder="ひとこと（任意）" maxlength="200">
+        <button class="btn-primary" id="photo-upload-btn">アップロード</button>
+      </div>
+      <div id="photo-grid" class="photo-grid"></div>
+    </div>
+    <div class="panel" id="tp-ai">
+      <div class="card">
+        <div class="section-label">🧭 AIアドバイス（安全・時間配分・準備）</div>
+        <div class="mic-wrap">
+          <textarea class="form-textarea" id="advice-q" rows="2" placeholder="気になること（任意）例：雨の場合は？"></textarea>
+          <button type="button" class="mic-btn" data-mic="advice-q" aria-label="音声入力">🎤</button>
+        </div>
+        <button class="btn-primary" id="advice-btn">AIに分析してもらう</button>
+        <div id="advice-result" class="ai-out"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-label">🔊 ナレーション（Gemini 読み上げ）</div>
+        <input class="form-input" id="narr-mood" placeholder="雰囲気の希望（任意）例：ラジオ風に、わくわくする感じ">
+        <button class="btn-sub" id="narr-make-btn">AIで原稿を作る</button>
+        <textarea class="form-textarea" id="narr-text" rows="7" placeholder="ここに読み上げる文章（自分で書いてもOK）"></textarea>
+        <label class="form-label" for="narr-voice">声</label>
+        <select class="form-select" id="narr-voice">
+          <option value="Kore">Kore（落ち着いた声）</option>
+          <option value="Puck">Puck（明るい声）</option>
+          <option value="Charon">Charon（低めの声）</option>
+          <option value="Aoede">Aoede（やわらかい声）</option>
+          <option value="Fenrir">Fenrir（元気な声）</option>
+        </select>
+        <button class="btn-primary" id="narr-play-btn">🔊 読み上げ音声を作る</button>
+        <audio id="narr-audio" controls hidden></audio>
+        <button class="btn-sub owner-only" id="narr-save-btn" hidden>💾 Googleドライブに保存</button>
+        <div class="section-label" style="margin-top:16px">保存済みの音声</div>
+        <div id="audio-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-label">🌍 Google Earth Studio 用に書き出す</div>
+        <p class="hint">日程の場所を緯度経度に変換し、KMLファイル（Google Earth / Earth Studio / マイマップ用）と座標一覧を作ります。</p>
+        <button class="btn-sub" id="earth-btn">座標を調べて書き出す</button>
+        <div id="earth-result"></div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tnav="schedule"><span class="icon">🗓️</span>日程</button>
+    <button class="nav-btn" data-tnav="spots"><span class="icon">🏕️</span>スポット</button>
+    <button class="nav-btn" data-tnav="check"><span class="icon">🎒</span>持ち物</button>
+    <button class="nav-btn" data-tnav="photos"><span class="icon">📷</span>写真</button>
+    <button class="nav-btn" data-tnav="ai"><span class="icon">✨</span>AI・音声</button>
+  </nav>
+</section>
+
+<!-- ======================= モーダル類 ======================= -->
+
+<!-- しおり情報 -->
+<div class="modal-overlay" id="meta-modal">
+  <div class="modal">
+    <div class="modal-title"><span id="meta-title-label">新しいしおり</span><button class="modal-close" data-close>✕</button></div>
+    <label class="form-label" for="m-title">タイトル *</label>
+    <input class="form-input" id="m-title" maxlength="60" placeholder="例：夏の奥多摩ソロキャン旅">
+    <label class="form-label" for="m-style">スタイル</label>
+    <select class="form-select" id="m-style">
+      <option value="ソロキャンプ">ソロキャンプ</option>
+      <option value="車中泊">車中泊</option>
+      <option value="グループキャンプ">グループキャンプ</option>
+      <option value="その他">その他</option>
+    </select>
+    <label class="form-label" for="m-note">全体メモ</label>
+    <div class="mic-wrap">
+      <textarea class="form-textarea" id="m-note" rows="3"></textarea>
+      <button type="button" class="mic-btn" data-mic="m-note" aria-label="音声入力">🎤</button>
+    </div>
+    <button class="btn-primary" id="meta-save-btn">保存する</button>
+    <button class="btn-danger" id="trip-delete-btn" hidden>このしおりを削除</button>
+  </div>
+</div>
+
+<!-- 予定 -->
+<div class="modal-overlay" id="schedule-modal">
+  <div class="modal">
+    <div class="modal-title"><span id="s-modal-title">予定を追加</span><button class="modal-close" data-close>✕</button></div>
+    <div class="form-row">
+      <div><label class="form-label" for="s-date">日付</label><input class="form-input" id="s-date" type="date"></div>
+      <div><label class="form-label" for="s-time">時刻</label><input class="form-input" id="s-time" type="time"></div>
+    </div>
+    <label class="form-label" for="s-spotname">場所・予定 *</label>
+    <input class="form-input" id="s-spotname" placeholder="例：道の駅 たばやま">
+    <label class="form-label" for="s-mapurl">地図URL（空欄なら場所名で検索）</label>
+    <input class="form-input" id="s-mapurl" type="url" placeholder="https://maps.google.com/...">
+    <label class="form-label" for="s-memo">メモ</label>
+    <div class="mic-wrap">
+      <textarea class="form-textarea" id="s-memo" rows="3"></textarea>
+      <button type="button" class="mic-btn" data-mic="s-memo" aria-label="音声入力">🎤</button>
+    </div>
+    <label class="form-label" for="s-status">ステータス</label>
+    <select class="form-select" id="s-status">
+      <option value="">-</option><option>予定</option><option>予約済</option><option>完了</option><option>キャンセル</option>
+    </select>
+    <button class="btn-primary" id="s-save">保存する</button>
+    <button class="btn-danger" id="s-delete" hidden>削除する</button>
+  </div>
+</div>
+
+<!-- スポット -->
+<div class="modal-overlay" id="spot-modal">
+  <div class="modal">
+    <div class="modal-title"><span id="p-modal-title">スポットを追加</span><button class="modal-close" data-close>✕</button></div>
+    <label class="form-label" for="p-name">スポット名 *</label>
+    <input class="form-input" id="p-name">
+    <label class="form-label" for="p-address">住所</label>
+    <input class="form-input" id="p-address">
+    <div class="form-row">
+      <div><label class="form-label" for="p-fee">料金</label><input class="form-input" id="p-fee" placeholder="1,500円/泊"></div>
+      <div><label class="form-label" for="p-reservation">予約状況</label><input class="form-input" id="p-reservation" placeholder="予約番号など"></div>
+    </div>
+    <div class="form-row">
+      <div><label class="form-label" for="p-checkin">チェックイン</label><input class="form-input" id="p-checkin" placeholder="13:00"></div>
+      <div><label class="form-label" for="p-checkout">チェックアウト</label><input class="form-input" id="p-checkout" placeholder="11:00"></div>
+    </div>
+    <label class="form-label" for="p-facilities">設備（カンマ区切り）</label>
+    <input class="form-input" id="p-facilities" placeholder="温泉, 薪, シャワー">
+    <button class="btn-primary" id="p-save">保存する</button>
+    <button class="btn-danger" id="p-delete" hidden>削除する</button>
+  </div>
+</div>
+
+<!-- 持ち物 -->
+<div class="modal-overlay" id="check-modal">
+  <div class="modal">
+    <div class="modal-title"><span id="c-modal-title">持ち物を追加</span><button class="modal-close" data-close>✕</button></div>
+    <label class="form-label" for="c-category">カテゴリ</label>
+    <input class="form-input" id="c-category" list="category-list" placeholder="例：🏕️ シェルター・寝具">
+    <datalist id="category-list"></datalist>
+    <label class="form-label" for="c-item">アイテム名 *</label>
+    <input class="form-input" id="c-item" placeholder="例：テント">
+    <button class="btn-primary" id="c-save">保存する</button>
+    <button class="btn-danger" id="c-delete" hidden>削除する</button>
+  </div>
+</div>
+
+<!-- 共有 -->
+<div class="modal-overlay" id="share-modal">
+  <div class="modal">
+    <div class="modal-title"><span>📤 しおりを共有</span><button class="modal-close" data-close>✕</button></div>
+    <div id="share-status" class="share-status"></div>
+    <div class="share-btns">
+      <button class="share-btn line" id="share-line">LINEで送る</button>
+      <button class="share-btn" id="share-native">その他のアプリ</button>
+      <button class="share-btn" id="share-copy">リンクをコピー</button>
+    </div>
+    <p class="hint">送ったリンクは、<b>公開中</b>かつ<b>公開相手に指定された会員</b>がログインしたときだけ開けます。</p>
+  </div>
+</div>
+
+<!-- 公開相手 -->
+<div class="modal-overlay" id="recip-modal">
+  <div class="modal">
+    <div class="modal-title"><span>👥 公開相手を選ぶ</span><button class="modal-close" data-close>✕</button></div>
+    <div class="section-label">選択中</div>
+    <div id="recip-selected" class="chips"></div>
+    <div class="section-label">会員をさがす</div>
+    <div class="search-row">
+      <input class="form-input" id="recip-q" placeholder="ニックネーム または メールアドレス">
+      <button class="btn-sub small" id="recip-search">検索</button>
+    </div>
+    <div id="recip-results" class="chips"></div>
+    <div class="section-label">これまでの公開相手</div>
+    <div id="recip-recent" class="chips"></div>
+    <button class="btn-primary" id="recip-save">この相手で保存</button>
+  </div>
+</div>
+
+<!-- パスワード変更 -->
+<div class="modal-overlay" id="pw-modal">
+  <div class="modal">
+    <div class="modal-title"><span id="pw-modal-title">🔑 パスワード変更</span><button class="modal-close" data-close id="pw-close">✕</button></div>
+    <p class="hint" id="pw-force-note" hidden>初回ログインです。安全のため、仮パスワードから新しいパスワードに変更してください。</p>
+    <label class="form-label" for="pw-cur" id="pw-cur-label">現在のパスワード</label>
+    <div class="pw-wrap"><input class="form-input" id="pw-cur" type="password" autocomplete="current-password"><button type="button" class="eye" aria-label="表示">👁️</button></div>
+    <label class="form-label" for="pw-new">新しいパスワード（8文字以上・英字と数字を含む）</label>
+    <div class="pw-wrap"><input class="form-input" id="pw-new" type="password" autocomplete="new-password"><button type="button" class="eye" aria-label="表示">👁️</button></div>
+    <label class="form-label" for="pw-new2">新しいパスワード（確認）</label>
+    <div class="pw-wrap"><input class="form-input" id="pw-new2" type="password" autocomplete="new-password"><button type="button" class="eye" aria-label="表示">👁️</button></div>
+    <button class="btn-primary" id="pw-save">変更する</button>
+    <button class="link-btn" id="pw-logout" hidden>ログアウト</button>
+  </div>
+</div>
+
+<!-- ユーザーメニュー -->
+<div class="modal-overlay" id="user-modal">
+  <div class="modal">
+    <div class="modal-title"><span id="user-modal-name">👤</span><button class="modal-close" data-close>✕</button></div>
+    <button class="menu-item" id="menu-pw">🔑 パスワード変更</button>
+    <button class="menu-item" data-open-help>📖 使い方</button>
+    <button class="menu-item" id="menu-logout">🚪 ログアウト</button>
+    <div class="version-line" id="menu-version"></div>
+  </div>
+</div>
+
+<!-- 使い方 -->
+<div class="modal-overlay" id="help-modal">
+  <div class="modal">
+    <div class="modal-title"><span>📖 使い方</span><button class="modal-close" data-close>✕</button></div>
+
+    <div class="help-sec"><h3>① 会員登録・ログイン</h3><ul>
+      <li>「新規登録」でニックネームとメールアドレスを入力し、4つの項目に同意して登録します。</li>
+      <li>メールで届いた<b>仮パスワード</b>でログインすると、<b>新しいパスワードへの変更</b>画面が出ます。</li>
+      <li>パスワードを忘れたら「パスワード忘れ」から仮パスワードを再発行できます。</li>
+      <li>👁️ を押すと入力中のパスワードを表示／非表示にできます。</li>
+      <li>右上の 👤 → 「パスワード変更」でいつでも変更できます。</li>
+    </ul></div>
+
+    <div class="help-sec"><h3>② しおりを作る</h3><ul>
+      <li>「マイしおり」→「＋ 新しいしおり」でタイトルを決めて作成します。</li>
+      <li>しおりの中は <b>日程 / スポット / 持ち物 / 写真 / AI・音声</b> に分かれています。</li>
+      <li>「＋ 追加」で入力、✏️ で編集できます。入力はその都度自動で保存されます。</li>
+      <li>🎤 を押すと音声入力。<b>話の途中で間が空いても止まりません</b>。もう一度 🎤 を押すと終了します。</li>
+      <li>「✨ AIで作る」では、行き先や希望を書くだけでしおり一式をAIが下書きします。</li>
+    </ul></div>
+
+    <div class="help-sec"><h3>③ 家族・友人だけに公開する</h3><ul>
+      <li>しおりは<b>最初は非公開</b>です。自分以外は誰も見られません。</li>
+      <li>「公開管理」で、しおりごとにスイッチで<b>公開／非公開</b>を切り替えます。</li>
+      <li>「👥 公開相手」で、見せたい会員（家族・友人など複数人）をニックネームかメールアドレスで探して指定します。</li>
+      <li>見られるのは「公開中」かつ「公開相手に指定された会員」だけです。非公開に戻せばすぐ見られなくなります。</li>
+      <li>公開相手は「共有された」タブで閲覧できます（編集はできません）。</li>
+    </ul></div>
+
+    <div class="help-sec"><h3>④ LINEなどで送る</h3><ul>
+      <li>しおり画面右上の 📤 から「LINEで送る」「その他のアプリ」「リンクをコピー」が使えます。</li>
+      <li>相手はリンクを開いてログインすると、そのしおりが表示されます。</li>
+      <li>相手が会員でない場合は、先に会員登録してもらい、公開相手に追加してください。</li>
+    </ul></div>
+
+    <div class="help-sec"><h3>⑤ AI・音声・写真</h3><ul>
+      <li><b>AIのモード</b>：自動（作業内容に合わせて選択）／4 Hydrogen（日常・速い）／4 Neon（詳しい分析）／4 Carbon（複雑な作業）。<b>思考レベル</b>を上げると、じっくり考えて答えます。</li>
+      <li>AIアドバイス：安全面・時間配分・準備のポイントを分析します。</li>
+      <li>ナレーション：旅の紹介文をAIが作り、Geminiの声で読み上げます。オーナーはGoogleドライブに保存できます。</li>
+      <li>写真はGoogleドライブに保存され、公開相手だけが見られます。</li>
+      <li>🌍 書き出しで作ったKMLは Google Earth / Earth Studio の参考ルートとして使えます。</li>
+    </ul></div>
+
+    <div class="help-sec"><h3>⚠️ ご注意</h3><ul>
+      <li>施設情報・料金・営業状況・天候・道路状況は、必ず公式情報で確認してください。AIの内容には誤りがあり得ます。</li>
+      <li>本サービスの利用で生じた損害・トラブルについて運営者は責任を負いません。行動はご自身の責任で行い、会員間の問題は当事者間で解決してください。</li>
+    </ul></div>
+
+    <div class="version-line" id="help-version"></div>
+    <button class="btn-primary" data-close>閉じる</button>
+  </div>
+</div>
+
+<!-- 確認 -->
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <div class="confirm-title" id="confirm-title">確認</div>
+    <div class="confirm-msg" id="confirm-msg"></div>
+    <div class="confirm-btns">
+      <button class="btn-cancel" id="confirm-no">キャンセル</button>
+      <button class="btn-confirm" id="confirm-yes">OK</button>
+    </div>
+  </div>
+</div>
+
+<div id="loading" class="loading" hidden><div class="spinner"></div><div id="loading-msg">通信中…</div></div>
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
 </html>
