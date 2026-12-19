@@ -1,8 +1,8 @@
-name: 旅しおり ビルド & デプロイ
+name: キャンプしおり デプロイ（GitHub Pages）
 
 on:
-  repository_dispatch:
-    types: [update-itinerary]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -15,38 +15,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  deploy:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Save itinerary JSON
+      - name: 公開ファイルをまとめる（gas フォルダは公開しない）
         run: |
           mkdir -p dist
-          if [ "${{ github.event_name }}" = "repository_dispatch" ]; then
-            echo '${{ toJson(github.event.client_payload.itinerary) }}' > dist/data.json
-          else
-            if [ -f "data.json" ]; then
-              cp data.json dist/data.json
-            else
-              echo '{"trip_title":"サンプル旅程","generated_at":"","schedule":[],"spots":[],"checklist":[]}' > dist/data.json
-            fi
-          fi
-
-      - name: Build HTML
-        run: |
-          DATA=$(cat dist/data.json)
-          sed "s|__ITINERARY_DATA__|$(echo "$DATA" | sed 's/[&/\]/\\&/g; s/$/\\n/' | tr -d '\n')|g" \
-            src/template.html > dist/index.html
-          ls -lh dist/
+          cp index.html style.css app.js config.js manifest.json dist/
+          cp -r assets dist/
+          ls -lR dist
 
       - name: Setup Pages
-        uses: actions/configure-pages@v4
+        uses: actions/configure-pages@v5
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
